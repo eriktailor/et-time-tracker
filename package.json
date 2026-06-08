@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "et-time-tracker",
+  "description": "Track projects with time measurement for my works.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "build": "ray build",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.103.0",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "icon": "extension-icon.png",
+  "commands": [
+    {
+      "name": "time-track",
+      "title": "Start Time Tracking",
+      "description": "Choose a project and start a time tracking session",
+      "mode": "view"
+    },
+    {
+      "name": "manage-projects",
+      "title": "Manage Projects",
+      "description": "Add, edit, or delete projects",
+      "mode": "view"
+    },
+    {
+      "name": "view-logs",
+      "title": "View Time Logs",
+      "description": "Browse and copy tracked time entries per project",
+      "mode": "view"
+    },
+    {
+      "name": "menubar-timer",
+      "title": "Timer",
+      "description": "Shows the active timer in the menu bar",
+      "mode": "menu-bar",
+      "interval": "1s"
+    }
+  ],
+  "title": "Et Time Tracker",
+  "author": "erno_szabo",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications"
+  ]
+}
