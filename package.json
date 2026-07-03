@@ -51,6 +51,16 @@
       "interval": "1s"
     }
   ],
+  "preferences": [
+    {
+      "name": "maxSessionHours",
+      "title": "Auto-Stop After",
+      "description": "Automatically stop a running timer after this many hours, so a forgotten session (e.g. left running overnight or through sleep) doesn't log unbounded time.",
+      "type": "textfield",
+      "default": "8",
+      "required": false
+    }
+  ],
   "title": "Et Time Tracker",
   "author": "erno_szabo",
   "platforms": [

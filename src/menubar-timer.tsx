@@ -1,5 +1,12 @@
 import { Icon, MenuBarExtra, open, showHUD } from "@raycast/api";
-import { formatDuration, formatElapsed, getActiveTimer, getTimeLogs, stopActiveTimer } from "./storage";
+import {
+  autoStopIfExpired,
+  formatDuration,
+  formatElapsed,
+  getActiveTimer,
+  getTimeLogs,
+  stopActiveTimer,
+} from "./storage";
 import { useEffect, useState } from "react";
 import type { ActiveTimer, TimeLog } from "./types";
 
@@ -9,11 +16,20 @@ export default function MenubarTimer() {
   const [recentLogs, setRecentLogs] = useState<TimeLog[]>([]);
 
   async function loadTimer() {
+    const autoStopped = await autoStopIfExpired();
+    if (autoStopped) {
+      await showHUD(
+        `⏱ Auto-stopped (ran too long): ${autoStopped.taskLabel} — ${formatDuration(autoStopped.duration)}`,
+      );
+    }
+
     const active = await getActiveTimer();
     setTimer(active);
 
     if (active) {
-      setElapsed(Math.floor((Date.now() - new Date(active.startTime).getTime()) / 1000));
+      setElapsed(
+        Math.floor((Date.now() - new Date(active.startTime).getTime()) / 1000),
+      );
     }
 
     const logs = await getTimeLogs();
@@ -36,7 +52,9 @@ export default function MenubarTimer() {
   async function handleStop() {
     const log = await stopActiveTimer();
     if (log) {
-      await showHUD(`Saved: ${log.taskLabel} — ${formatDuration(log.duration)}`);
+      await showHUD(
+        `Saved: ${log.taskLabel} — ${formatDuration(log.duration)}`,
+      );
     }
     setTimer(null);
     setElapsed(0);
@@ -53,11 +71,17 @@ export default function MenubarTimer() {
     <MenuBarExtra
       icon={{ source: "extension-icon.png" }}
       title={isActive ? formatElapsed(elapsed) : undefined}
-      tooltip={isActive ? `${timer.projectName} — ${timer.taskLabel}` : "No timer running"}
+      tooltip={
+        isActive
+          ? `${timer.projectName} — ${timer.taskLabel}`
+          : "No timer running"
+      }
     >
       {isActive ? (
         <>
-          <MenuBarExtra.Section title={`${timer.projectName} — ${timer.taskLabel}`}>
+          <MenuBarExtra.Section
+            title={`${timer.projectName} — ${timer.taskLabel}`}
+          >
             <MenuBarExtra.Item
               title="Stop Timer"
               icon={Icon.Stop}
@@ -71,7 +95,9 @@ export default function MenubarTimer() {
           <MenuBarExtra.Item
             title="Start Time Tracking"
             icon={Icon.Play}
-            onAction={() => open("raycast://extensions/erno_szabo/et-time-tracker/time-track")}
+            onAction={() =>
+              open("raycast://extensions/erno_szabo/et-time-tracker/time-track")
+            }
           />
         </MenuBarExtra.Section>
       )}
@@ -99,12 +125,18 @@ export default function MenubarTimer() {
         <MenuBarExtra.Item
           title="View All Logs"
           icon={Icon.List}
-          onAction={() => open("raycast://extensions/erno_szabo/et-time-tracker/view-logs")}
+          onAction={() =>
+            open("raycast://extensions/erno_szabo/et-time-tracker/view-logs")
+          }
         />
         <MenuBarExtra.Item
           title="Manage Projects"
           icon={Icon.Person}
-          onAction={() => open("raycast://extensions/erno_szabo/et-time-tracker/manage-projects")}
+          onAction={() =>
+            open(
+              "raycast://extensions/erno_szabo/et-time-tracker/manage-projects",
+            )
+          }
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

@@ -1,4 +1,4 @@
-import { LocalStorage } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import type { ActiveTimer, Project, TimeLog } from "./types";
 
 export async function getProjects(): Promise<Project[]> {
@@ -37,7 +37,9 @@ export async function stopActiveTimer(): Promise<TimeLog | null> {
   if (!timer) return null;
 
   const endTime = new Date().toISOString();
-  const duration = Math.floor((new Date(endTime).getTime() - new Date(timer.startTime).getTime()) / 1000);
+  const duration = Math.floor(
+    (new Date(endTime).getTime() - new Date(timer.startTime).getTime()) / 1000,
+  );
 
   const log: TimeLog = {
     id: `${Date.now()}`,
@@ -56,6 +58,27 @@ export async function stopActiveTimer(): Promise<TimeLog | null> {
   return log;
 }
 
+export function getMaxSessionSeconds(): number {
+  const { maxSessionHours } = getPreferenceValues<{
+    maxSessionHours?: string;
+  }>();
+  const hours = Number(maxSessionHours);
+  return (Number.isFinite(hours) && hours > 0 ? hours : 8) * 3600;
+}
+
+// Stops the active timer if it has been running longer than the configured
+// max session length, so a forgotten timer (e.g. left running through sleep
+// or overnight) doesn't silently rack up unbounded hours.
+export async function autoStopIfExpired(): Promise<TimeLog | null> {
+  const timer = await getActiveTimer();
+  if (!timer) return null;
+
+  const elapsed = (Date.now() - new Date(timer.startTime).getTime()) / 1000;
+  if (elapsed < getMaxSessionSeconds()) return null;
+
+  return stopActiveTimer();
+}
+
 export function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -71,6 +94,7 @@ export function formatElapsed(seconds: number): string {
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
 
-  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  if (h > 0)
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
