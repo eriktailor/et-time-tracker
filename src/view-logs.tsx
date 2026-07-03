@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Clipboard, Icon, List, showHUD, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Form,
+  Icon,
+  List,
+  showHUD,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
 import { getProjects, getTimeLogs, formatDuration, saveTimeLogs } from "./storage";
 import type { Project, TimeLog } from "./types";
@@ -24,6 +35,13 @@ export default function ViewLogs() {
     await saveTimeLogs(updated);
     setLogs(updated);
     await showToast({ style: Toast.Style.Success, title: "Entry deleted" });
+  }
+
+  async function updateLog(updated: TimeLog) {
+    const newLogs = logs.map((l) => (l.id === updated.id ? updated : l));
+    await saveTimeLogs(newLogs);
+    setLogs(newLogs);
+    await showToast({ style: Toast.Style.Success, title: "Entry updated" });
   }
 
   const projectMap = Object.fromEntries(projects.map((p) => [p.id, p]));
@@ -118,6 +136,12 @@ export default function ViewLogs() {
                       icon={Icon.List}
                       onAction={copyAllLogs}
                     />
+                    <Action.Push
+                      title="Edit Entry"
+                      icon={Icon.Pencil}
+                      shortcut={{ modifiers: ["cmd"], key: "e" }}
+                      target={<EditLogForm log={log} projects={projects} onSave={updateLog} />}
+                    />
                     <Action
                       title="Delete Entry"
                       icon={Icon.Trash}
@@ -133,5 +157,119 @@ export default function ViewLogs() {
         </List.Section>
       ))}
     </List>
+  );
+}
+
+// Accepts formats like "1h 30m", "1h30m", "90m", "1.5h", "1:30", or a bare number (minutes)
+function parseDurationInput(input: string): number | null {
+  const trimmed = input.trim().toLowerCase();
+  if (trimmed === "") return null;
+
+  const hm = trimmed.match(/^(\d+):(\d{1,2})$/);
+  if (hm) return parseInt(hm[1], 10) * 3600 + parseInt(hm[2], 10) * 60;
+
+  let totalSeconds = 0;
+  let matched = false;
+
+  const hMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*h/);
+  if (hMatch) {
+    totalSeconds += parseFloat(hMatch[1]) * 3600;
+    matched = true;
+  }
+  const mMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*m/);
+  if (mMatch) {
+    totalSeconds += parseFloat(mMatch[1]) * 60;
+    matched = true;
+  }
+
+  if (!matched) {
+    const num = parseFloat(trimmed);
+    if (!isNaN(num)) {
+      totalSeconds = num * 60;
+      matched = true;
+    }
+  }
+
+  return matched ? Math.round(totalSeconds) : null;
+}
+
+function EditLogForm({
+  log,
+  projects,
+  onSave,
+}: {
+  log: TimeLog;
+  projects: Project[];
+  onSave: (updated: TimeLog) => Promise<void>;
+}) {
+  const { pop } = useNavigation();
+  const [startTime, setStartTime] = useState<Date | null>(new Date(log.startTime));
+  const [durationText, setDurationText] = useState(formatDuration(log.duration));
+
+  const parsedDuration = parseDurationInput(durationText);
+  const computedEndTime =
+    startTime && parsedDuration !== null ? new Date(startTime.getTime() + parsedDuration * 1000) : null;
+
+  async function handleSubmit(values: { projectId: string; taskLabel: string }) {
+    if (!startTime) {
+      await showToast({ style: Toast.Style.Failure, title: "Start time is required" });
+      return;
+    }
+    const duration = parseDurationInput(durationText);
+    if (duration === null || duration <= 0) {
+      await showToast({ style: Toast.Style.Failure, title: "Invalid duration", message: "Try e.g. \"1h 30m\" or \"45m\"" });
+      return;
+    }
+    const project = projects.find((p) => p.id === values.projectId);
+    const endTime = new Date(startTime.getTime() + duration * 1000);
+
+    const updated: TimeLog = {
+      ...log,
+      projectId: values.projectId,
+      projectName: project?.name ?? log.projectName,
+      taskLabel: values.taskLabel,
+      startTime: startTime.toISOString(),
+      endTime: endTime.toISOString(),
+      duration,
+    };
+
+    await onSave(updated);
+    pop();
+  }
+
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Save Changes" onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <Form.Dropdown id="projectId" title="Project" defaultValue={log.projectId}>
+        {projects.map((p) => (
+          <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} icon={{ source: Icon.Circle, tintColor: p.color }} />
+        ))}
+      </Form.Dropdown>
+      <Form.TextField id="taskLabel" title="Task" defaultValue={log.taskLabel} />
+      <Form.DatePicker
+        id="startTime"
+        title="Start Time"
+        type={Form.DatePicker.Type.DateTime}
+        value={startTime}
+        onChange={setStartTime}
+      />
+      <Form.TextField
+        id="duration"
+        title="Duration"
+        placeholder="e.g. 1h 30m, 45m, 1.5h"
+        value={durationText}
+        onChange={setDurationText}
+        error={parsedDuration === null ? "Couldn't parse duration" : undefined}
+      />
+      <Form.Description
+        title="End Time"
+        text={computedEndTime ? computedEndTime.toLocaleString() : "—"}
+      />
+    </Form>
   );
 }
